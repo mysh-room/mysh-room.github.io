@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11151c">
+<meta name="referrer" content="no-referrer">
+<title>GreenHouse</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+    :root {
+        color-scheme: dark;
+        --bg: #11151c;
+        --card: #1a2029;
+        --line: #2a323e;
+        --text: #e9edf2;
+        --muted: #9aa5b4;
+        --accent: #6fcf97;
+        --accent-2: #3fb6a8;
+        --danger: #ff8a80;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+    }
+    main {
+        width: 100%;
+        max-width: 380px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 24px 20px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 40px; height: 40px; }
+    .brand h1 { font-size: 1.15rem; margin: 0; font-weight: 600; }
+    .brand small { display: block; color: var(--muted); font-size: 0.85rem; }
+    p { margin: 0; }
+    .muted { color: var(--muted); font-size: 0.92rem; }
+    .error { color: var(--danger); }
+    .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+    .bar > span {
+        display: block; height: 100%; width: 0;
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+        transition: width 0.25s ease;
+    }
+    .actions { display: flex; gap: 10px; }
+    .actions.column { flex-direction: column; }
+    button {
+        flex: 1;
+        min-height: 46px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    button.primary {
+        border: 0;
+        color: #0d1a14;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .link {
+        background: none; border: 0; min-height: 0; padding: 4px 0;
+        color: var(--muted); font-weight: 400; font-size: 0.85rem; text-decoration: underline;
+    }
+    .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+    <div class="brand">
+        <img src="icon.svg" alt="">
+        <div>
+            <h1 data-t="title">GreenHouse</h1>
+            <small id="boxLine"></small>
+        </div>
+    </div>
+    <p id="message"></p>
+    <div class="bar hidden" id="bar"><span id="barFill"></span></div>
+    <p class="muted hidden" id="hint"></p>
+    <!-- Secondary left, primary right. -->
+    <div class="actions hidden" id="actions">
+        <button type="button" id="installButton" class="hidden" data-t="install">Установить</button>
+        <button type="button" id="retryButton" class="hidden" data-t="retry">Повторить</button>
+        <button type="button" id="openButton" class="primary hidden" data-t="open">Открыть</button>
+    </div>
+    <button type="button" class="link hidden" id="forgetButton" data-t="forget">Забыть этот бокс</button>
+</main>
+<script src="gh-remote.js"></script>
+<script>
+(function () {
+    'use strict';
+    const L = GhRemote.loader;
+    const RU = {
+        title: 'GreenHouse',
+        install: 'Установить',
+        retry: 'Повторить',
+        open: 'Открыть',
+        forget: 'Забыть этот бокс',
+        box: 'Бокс {id}',
+        noConfig: 'Откройте эту страницу по ссылке из бокса: Настройки → «Удалённый доступ» → «Открыть на телефоне».',
+        noSupport: 'Этот браузер не умеет хранить приложение. Откройте ссылку в Chrome или Safari.',
+        connect: 'Подключаемся к брокеру…',
+        download: 'Загружаем интерфейс бокса… {percent} %',
+        store: 'Сохраняем на телефоне…',
+        ready: 'Интерфейс бокса сохранён на телефоне, версия {fw}.',
+        readyUpdated: 'Интерфейс обновлён до версии {fw}.',
+        online: 'Бокс в сети.',
+        offline: 'Бокс сейчас не в сети: дашборд покажет последние данные, когда он вернётся.',
+        installHint: 'Установите приложение: так телефон не удалит сохранённый интерфейс и откроет его без браузера.',
+        iosHint: 'Чтобы установить: «Поделиться» → «На экран „Домой“».',
+        errAuth: 'Брокер не принял логин или пароль. Откройте свежую ссылку из настроек бокса.',
+        errRefused: 'Брокер отказал в подключении.',
+        errNetwork: 'Нет связи с брокером. Проверьте интернет на телефоне.',
+        errNoUi: 'Бокс ещё не выложил интерфейс. Он должен быть в сети с включённым удалённым доступом.',
+        errTimeout: 'Интерфейс загрузился не полностью. Попробуйте ещё раз.',
+        cachedFallback: 'Можно открыть сохранённый интерфейс.',
+        forgetConfirm: 'Забыть бокс и удалить сохранённый интерфейс с телефона?'
+    };
+    const EN = {
+        title: 'GreenHouse',
+        install: 'Install',
+        retry: 'Try again',
+        open: 'Open',
+        forget: 'Forget this box',
+        box: 'Box {id}',
+        noConfig: 'Open this page with the link from the box: Settings → «Remote access» → «Open on the phone».',
+        noSupport: 'This browser cannot keep the app. Open the link in Chrome or Safari.',
+        connect: 'Connecting to the broker…',
+        download: 'Downloading the box interface… {percent} %',
+        store: 'Saving on the phone…',
+        ready: 'The box interface is saved on this phone, version {fw}.',
+        readyUpdated: 'The interface was updated to version {fw}.',
+        online: 'The box is online.',
+        offline: 'The box is offline now: the dashboard shows fresh data once it is back.',
+        installHint: 'Install the app: the phone then keeps the saved interface and opens it without the browser.',
+        iosHint: 'To install: «Share» → «Add to Home Screen».',
+        errAuth: 'The broker did not accept the login or password. Open a fresh link from the box settings.',
+        errRefused: 'The broker refused the connection.',
+        errNetwork: 'No connection to the broker. Check the phone\'s internet.',
+        errNoUi: 'The box has not published its interface yet. It must be online with remote access on.',
+        errTimeout: 'The interface did not download completely. Please try again.',
+        cachedFallback: 'You can open the saved interface.',
+        forgetConfirm: 'Forget the box and delete the saved interface from this phone?'
+    };
+    const dict = /^ru\b/i.test(navigator.language || 'ru') ? RU : EN;
+    const t = (key, params) => String(dict[key] || key).replace(/\{(\w+)\}/g, (m, name) => (params && params[name] != null ? params[name] : ''));
+    document.documentElement.lang = dict === RU ? 'ru' : 'en';
+    document.querySelectorAll('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
+
+    const $ = (id) => document.getElementById(id);
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    let installPrompt = null;
+
+    function show(id, visible) { $(id).classList.toggle('hidden', !visible); }
+
+    function setMessage(text, isError) {
+        $('message').textContent = text;
+        $('message').classList.toggle('error', !!isError);
+    }
+
+    function setProgress(percent) {
+        show('bar', percent != null);
+        $('barFill').style.width = `${percent || 0}%`;
+    }
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        installPrompt = event;
+        show('installButton', true);
+        show('actions', true);
+    });
+
+    $('installButton').addEventListener('click', async () => {
+        if (!installPrompt) return;
+        installPrompt.prompt();
+        try { await installPrompt.userChoice; } catch (error) { /* dismissed */ }
+        installPrompt = null;
+        show('installButton', false);
+    });
+
+    async function openApp() {
+        if ('serviceWorker' in navigator) {
+            await navigator.serviceWorker.ready;
+        }
+        window.location.replace('app/');
+    }
+
+    $('openButton').addEventListener('click', openApp);
+    $('retryButton').addEventListener('click', () => run());
+    $('forgetButton').addEventListener('click', async () => {
+        if (!window.confirm(t('forgetConfirm'))) return;
+        L.forgetConfig();
+        if (typeof caches !== 'undefined') {
+            await caches.delete('gh-ui');
+        }
+        window.location.reload();
+    });
+
+    const ERRORS = { auth: 'errAuth', refused: 'errRefused', network: 'errNetwork', no_ui: 'errNoUi', timeout: 'errTimeout' };
+
+    async function run() {
+        const cfg = L.loadConfig();
+        show('retryButton', false);
+        show('openButton', false);
+        show('hint', false);
+        if (!cfg) {
+            setMessage(t('noConfig'));
+            setProgress(null);
+            return;
+        }
+        $('boxLine').textContent = t('box', { id: cfg.id });
+        show('forgetButton', true);
+        const cached = await L.hasCachedUi();
+        try {
+            const result = await L.syncUi(cfg, ({ stage, percent }) => {
+                if (stage === 'connect') { setMessage(t('connect')); setProgress(null); }
+                if (stage === 'download') { setMessage(t('download', { percent })); setProgress(percent); }
+                if (stage === 'store') { setMessage(t('store')); setProgress(99); }
+            });
+            setProgress(null);
+            if (navigator.storage && navigator.storage.persist) {
+                navigator.storage.persist().catch(() => {});
+            }
+            if (standalone && !result.updated) {
+                openApp();
+                return;
+            }
+            const lines = [t(result.updated && !result.first ? 'readyUpdated' : 'ready', { fw: result.fw || '' })];
+            lines.push(t(result.online === false ? 'offline' : 'online'));
+            setMessage(lines.join(' '));
+            if (!standalone) {
+                $('hint').textContent = isIos ? `${t('installHint')} ${t('iosHint')}` : t('installHint');
+                show('hint', true);
+            }
+            show('openButton', true);
+            show('actions', true);
+        } catch (error) {
+            setProgress(null);
+            const key = ERRORS[error && error.code] || 'errNetwork';
+            if (cached && standalone && (error.code === 'network' || error.code === 'no_ui')) {
+                openApp();  // offline start: the dashboard explains the rest
+                return;
+            }
+            setMessage(cached ? `${t(key)} ${t('cachedFallback')}` : t(key), true);
+            show('retryButton', true);
+            show('openButton', cached);
+            show('actions', true);
+        }
+    }
+
+    async function start() {
+        if (!('serviceWorker' in navigator) || typeof caches === 'undefined' || typeof DecompressionStream === 'undefined') {
+            setMessage(t('noSupport'), true);
+            return;
+        }
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+        const fromLink = L.configFromHash(window.location.hash);
+        if (fromLink) {
+            const previous = L.loadConfig();
+            if (previous && previous.id !== fromLink.id) {
+                L.forgetConfig();  // another box: its UI is downloaded again
+            }
+            L.saveConfig(fromLink);
+            // The password must not stay in the address bar or history.
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+        run();
+    }
+
+    start();
+})();
+</script>
+</body>
+</html>
