@@ -14,11 +14,13 @@
 
     const CONFIG_KEY = 'ghRemoteCfg';
     const UI_KEY = 'ghRemoteUi';
+    const THEME_KEY = 'ghRemoteTheme';
     const UI_CACHE = 'gh-ui';
     const KEEPALIVE_S = 30;
     const REQUEST_TIMEOUT_MS = 20000;
     const STATUS_STALE_MS = 40000;
     const STATUS_WAIT_MS = 3500;
+    const BOOTSTRAP_WAIT_MS = 1500;
 
     // ------------------------------------------------------------ codec
 
@@ -291,6 +293,16 @@
     function forgetConfig() {
         root.localStorage.removeItem(CONFIG_KEY);
         root.localStorage.removeItem(UI_KEY);
+        root.localStorage.removeItem(THEME_KEY);
+    }
+
+    // Everything kept for a box: link, theme, its UI and bootstrap. A link to
+    // another box must not open in the previous box's theme.
+    async function forgetBox() {
+        forgetConfig();
+        if (typeof caches !== 'undefined') {
+            await caches.delete(UI_CACHE);
+        }
     }
 
     // "#cfg=<base64url JSON>" from the box link.
@@ -354,8 +366,218 @@
         return new Uint8Array(await new Response(stream).arrayBuffer());
     }
 
+    // True on the cached dashboard (app/), false on the loader page.
+    function inApp() {
+        return /\/app\/(index\.html)?$/.test(root.location.pathname);
+    }
+
+    function shellUrl(path) {
+        return new URL(path, new URL(inApp() ? '../' : './', root.location.href)).href;
+    }
+
     function appUrl(path) {
-        return new URL(`app${path}`, new URL('./', root.location.href)).href;
+        return shellUrl(`app${path}`);
+    }
+
+    // ------------------------------------------------------------ appearance
+    //
+    // The loader wears the box's theme. Source: the retained bootstrap
+    // (window.__ghBoot={...}), read as data and never executed. Rules are those
+    // of data/js/boot.js; colours come from theme-system.css (the box's cached
+    // copy, else the loader's own), so no palette is repeated here. The result
+    // is kept as a snapshot so the next start is right from the first frame.
+
+    const SEEDS = ['bg', 'surface', 'text', 'muted', 'accent', 'accent-2', 'temp', 'humid',
+        'success', 'danger', 'warning', 'on-accent'];
+    const DEFAULT_THEME = 'dark-mystic';
+
+    function parseBootstrap(text) {
+        const match = /window\.__ghBoot\s*=\s*(\{[\s\S]*\})\s*;?\s*$/.exec(String(text || ''));
+        if (!match) {
+            return null;
+        }
+        try {
+            const boot = JSON.parse(match[1]);
+            return boot && typeof boot === 'object' ? boot : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function validColors(colors) {
+        return !!colors && SEEDS.every((seed) => /^#[0-9a-f]{6}$/i.test(String(colors[seed] || '')));
+    }
+
+    function pickColors(colors) {
+        const out = {};
+        SEEDS.forEach((seed) => { out[seed] = String(colors[seed]).toLowerCase(); });
+        return out;
+    }
+
+    // 12 colours of a built-in theme from the text of theme-system.css.
+    function themeColors(css, id) {
+        const text = String(css || '').replace(/\/\*[\s\S]*?\*\//g, '');
+        const rules = /([^{}]+)\{([^{}]*)\}/g;
+        for (let rule = rules.exec(text); rule; rule = rules.exec(text)) {
+            if (rule[1].indexOf(`[data-theme="${id}"]`) < 0) {
+                continue;
+            }
+            const colors = {};
+            rule[2].replace(/--c-([a-z0-9-]+)\s*:\s*(#[0-9a-f]{6})\s*;/gi, (all, seed, value) => {
+                colors[seed] = value;
+                return all;
+            });
+            if (validColors(colors)) {
+                return pickColors(colors);
+            }
+        }
+        return null;
+    }
+
+    function colorMode(hex) {
+        const channel = (at) => {
+            const value = parseInt(hex.slice(at, at + 2), 16) / 255;
+            return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5) > 0.4 ? 'light' : 'dark';
+    }
+
+    // {theme, mode, c, language} of a parsed bootstrap. stored(key) reads this
+    // browser's own choice, used when the box has none. cssTexts: theme CSS
+    // candidates, best first. null when no colours are found.
+    function resolveAppearance(boot, cssTexts, stored) {
+        const own = stored || (() => null);
+        const theme = String((boot.theme_configured === true ? boot.theme : own('theme')) || '').trim();
+        const language = String((boot.language_configured === true ? boot.language : own('language')) || '').toLowerCase();
+        const out = {
+            theme: DEFAULT_THEME,
+            mode: 'dark',
+            c: null,
+            language: /^ru/.test(language) ? 'ru' : (/^en/.test(language) ? 'en' : '')
+        };
+        let customs = [];
+        try {
+            const parsed = JSON.parse(boot.custom_themes || '{}');
+            customs = Array.isArray(parsed.themes) ? parsed.themes : [];
+        } catch (error) {
+            customs = [];
+        }
+        const custom = customs.find((item) => item && item.id === theme);
+        if (custom && validColors(custom.c)) {
+            out.theme = theme;
+            out.mode = custom.mode === 'light' ? 'light' : 'dark';
+            out.c = pickColors(custom.c);
+            return out;
+        }
+        const ids = /^[a-z][a-z0-9-]{0,31}$/.test(theme) ? [theme, DEFAULT_THEME] : [DEFAULT_THEME];
+        for (const id of ids) {
+            for (const css of cssTexts) {
+                const colors = themeColors(css, id);
+                if (colors) {
+                    out.theme = id;
+                    out.mode = colorMode(colors.bg);
+                    out.c = colors;
+                    return out;
+                }
+            }
+        }
+        return null;
+    }
+
+    function storedItem(key) {
+        try {
+            return root.localStorage.getItem(key);
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function loadAppearance(boxId) {
+        try {
+            const saved = JSON.parse(storedItem(THEME_KEY) || 'null');
+            return saved && saved.id === boxId && validColors(saved.c) ? saved : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    async function cachedText(url) {
+        const cached = await caches.match(url, { ignoreSearch: true });
+        return cached ? cached.text() : '';
+    }
+
+    async function themeCssTexts() {
+        const own = await cachedText(appUrl('/css/theme-system.css')).catch(() => '');
+        const shell = await root.fetch(shellUrl('css/theme-system.css'))
+            .then((response) => (response.ok ? response.text() : '')).catch(() => '');
+        return [own, shell];
+    }
+
+    // Bootstrap text -> appearance, saved for the next start.
+    async function rememberAppearance(cfg, text) {
+        const boot = parseBootstrap(text);
+        const found = boot ? resolveAppearance(boot, await themeCssTexts(), storedItem) : null;
+        if (!found) {
+            return null;
+        }
+        found.id = cfg.id;
+        try {
+            root.localStorage.setItem(THEME_KEY, JSON.stringify(found));
+        } catch (error) {
+            /* storage full or denied: the theme is still applied now */
+        }
+        return found;
+    }
+
+    // Keeps a bootstrap for the dashboard (always as app/bootstrap.js) and
+    // resolves the appearance.
+    async function storeBootstrap(cfg, text) {
+        try {
+            const cache = await caches.open(UI_CACHE);
+            await cache.put(appUrl('/bootstrap.js'), new Response(text,
+                { headers: { 'Content-Type': 'application/javascript; charset=utf-8' } }));
+        } catch (error) {
+            /* no cache: the theme still applies */
+        }
+        return rememberAppearance(cfg, text);
+    }
+
+    // Appearance from the kept bootstrap (installs older than the snapshot,
+    // or a fresh UI with other colours). null: nothing kept.
+    async function cachedAppearance(cfg) {
+        const text = await cachedText(appUrl('/bootstrap.js')).catch(() => '');
+        return text ? rememberAppearance(cfg, text) : null;
+    }
+
+    function setStatusBarColor(color) {
+        let meta = root.document.querySelector('meta[name="theme-color"]');
+        if (!meta) {
+            meta = root.document.createElement('meta');
+            meta.name = 'theme-color';
+            root.document.head.appendChild(meta);
+        }
+        if (meta.content !== color) {
+            meta.content = color;
+        }
+    }
+
+    function paint(appearance) {
+        const html = root.document.documentElement;
+        SEEDS.forEach((seed) => html.style.setProperty(`--c-${seed}`, appearance.c[seed]));
+        html.setAttribute('data-theme', appearance.theme);
+        html.setAttribute('data-theme-mode', appearance.mode);
+        setStatusBarColor(appearance.c.bg);
+    }
+
+    // First frame of the loader: the box of the link being opened, else the
+    // saved one. Returns the appearance or null (defaults stay).
+    function restoreAppearance() {
+        const cfg = configFromHash(root.location.hash) || loadConfig();
+        const saved = cfg ? loadAppearance(cfg.id) : null;
+        if (saved) {
+            paint(saved);
+        }
+        return saved;
     }
 
     function loadUiRecord() {
@@ -369,8 +591,9 @@
     // Connects, reads the retained manifest and (when the build differs from
     // the cached one) downloads all UI files. onProgress({stage, percent}).
     // Resolves {online, build, updated}; rejects with error.code:
-    // auth | refused | network | no_ui | timeout.
-    async function syncUi(cfg, onProgress) {
+    // auth | refused | network | no_ui | timeout. The retained bootstrap is
+    // stored on the way; onAppearance(appearance) as soon as it is there.
+    async function syncUi(cfg, onProgress, onAppearance) {
         const report = (stage, percent) => { if (onProgress) onProgress({ stage, percent }); };
         const client = new MqttClient();
         const P = prefix(cfg);
@@ -379,6 +602,10 @@
         const files = new Map();
         let onFile = null;
         let onManifest = null;
+        let onBootstrap = null;
+        const bootstrapSeen = new Promise((resolve) => { onBootstrap = resolve; });
+        // Stored one after another: the newest one wins.
+        let bootstrapStored = Promise.resolve();
         client.onMessage = (topic, payload) => {
             if (topic === `${P}/ui/manifest`) {
                 try {
@@ -396,12 +623,23 @@
             } else if (topic.startsWith(`${P}/ui/f/`)) {
                 files.set(topic.slice(`${P}/ui/f`.length), payload.slice());
                 if (onFile) onFile();
+            } else if (topic === `${P}/api/bootstrap.js`) {
+                const text = decoder.decode(payload);
+                bootstrapStored = bootstrapStored.then(() => storeBootstrap(cfg, text)).then((appearance) => {
+                    if (appearance && onAppearance) onAppearance(appearance);
+                }).catch(() => {});
+                onBootstrap();
             }
+        };
+        // The dashboard must not open before its bootstrap is in place.
+        const bootstrapReady = async () => {
+            await Promise.race([bootstrapSeen, new Promise((resolve) => setTimeout(resolve, BOOTSTRAP_WAIT_MS))]);
+            await bootstrapStored;
         };
         report('connect', 0);
         await client.connect(brokerUrl(cfg), `ghweb-${randomId(10)}`, cfg.u, cfg.w);
         try {
-            client.subscribe([`${P}/ui/manifest`, `${P}/online`]);
+            client.subscribe([`${P}/api/bootstrap.js`, `${P}/ui/manifest`, `${P}/online`]);
             await new Promise((resolve) => {
                 const timer = setTimeout(resolve, 6000);
                 onManifest = () => { clearTimeout(timer); resolve(); };
@@ -416,6 +654,7 @@
             const cache = await caches.open(UI_CACHE);
             const haveIndex = !!(await cache.match(appUrl('/index.html')));
             if (record && record.build === manifest.build && record.id === cfg.id && haveIndex) {
+                await bootstrapReady();
                 return { online, build: manifest.build, fw: manifest.fw, updated: false };
             }
 
@@ -474,13 +713,19 @@
                 keep.add(url);
                 await cache.put(url, new Response(bytes, { headers: { 'Content-Type': contentType(file.p) } }));
             }
-            // Drop files of the previous UI build (bootstrap.js is the shim's).
+            // Drop files of the previous UI build (bootstrap.js is not one of them).
             for (const request of await cache.keys()) {
                 if (!keep.has(request.url) && !request.url.endsWith('/app/bootstrap.js')) {
                     await cache.delete(request);
                 }
             }
             root.localStorage.setItem(UI_KEY, JSON.stringify({ build: manifest.build, fw: manifest.fw, id: cfg.id }));
+            await bootstrapReady();
+            // The new UI may carry other colours for the theme.
+            const appearance = await cachedAppearance(cfg).catch(() => null);
+            if (appearance && onAppearance) {
+                onAppearance(appearance);
+            }
             report('done', 100);
             return { online, build: manifest.build, fw: manifest.fw, updated: true, first: !record || record.id !== cfg.id };
         } finally {
@@ -592,14 +837,17 @@
             });
         }
 
-        function cacheBootstrap(text) {
-            if (typeof caches === 'undefined') {
-                return;
-            }
-            caches.open(UI_CACHE).then((cache) => cache.put(
-                new URL('bootstrap.js', root.location.href).href,
-                new Response(text, { headers: { 'Content-Type': 'application/javascript; charset=utf-8' } })
-            )).catch(() => {});
+        // Status bar of the installed app: the dashboard's own background.
+        function followTheme() {
+            const update = () => {
+                const color = root.getComputedStyle(doc.documentElement).getPropertyValue('--c-bg').trim();
+                if (/^#[0-9a-f]{6}$/i.test(color)) {
+                    setStatusBarColor(color);
+                }
+            };
+            new MutationObserver(() => root.requestAnimationFrame(update))
+                .observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-theme-mode'] });
+            root.addEventListener('load', update);
         }
 
         function onMessage(topic, payload) {
@@ -620,7 +868,7 @@
                 state.ws[topic.slice(`${P}/ws/`.length)] = text;
                 state.sockets.forEach((socket) => socket.deliver(text));
             } else if (topic === `${P}/api/bootstrap.js`) {
-                cacheBootstrap(decoder.decode(payload));
+                storeBootstrap(cfg, decoder.decode(payload)).catch(() => {});
             } else if (topic === `${P}/res/${cid}`) {
                 onFrame(payload);
             }
@@ -848,13 +1096,20 @@
         SocketShim.CLOSED = 3;
         root.WebSocket = SocketShim;
 
+        const saved = loadAppearance(cfg.id);
+        if (saved) {
+            setStatusBarColor(saved.c.bg);
+        }
+        followTheme();
         connectLoop();
     }
 
     const api = {
         MqttClient,
         codec: { encodeConnect, encodeSubscribe, encodePublish, decodePackets, parsePublish, parseFrame, encodeLength },
-        loader: { loadConfig, saveConfig, forgetConfig, configFromHash, syncUi, hasCachedUi, loadUiRecord, brokerUrl },
+        loader: { loadConfig, saveConfig, forgetBox, configFromHash, syncUi, hasCachedUi, brokerUrl },
+        appearance: { parseBootstrap, resolveAppearance, themeColors, colorMode,
+            restore: restoreAppearance, cached: cachedAppearance, paint },
         remoteAllowed
     };
 
@@ -864,7 +1119,7 @@
     }
     root.GhRemote = api;
     // Inside the cached dashboard (app/): become the transport.
-    if (/\/app\/(index\.html)?$/.test(root.location.pathname)) {
+    if (inApp()) {
         installShim();
     }
 })(typeof window !== 'undefined' ? window : globalThis);

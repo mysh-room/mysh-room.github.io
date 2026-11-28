@@ -1,0 +1,317 @@
+@font-face {
+    font-family: 'Sora';
+    src: url('../fonts/sora-latin.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    unicode-range: U+0020-007E, U+00A0, U+00AB, U+00B0, U+00B7, U+00BB, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026, U+2039-203A, U+2212;
+}
+
+/* ==========================================================================
+   Theme engine (docs/tasks/2026-11-21-theme-engine)
+
+   A theme is 12 key colours (--c-*) plus a mode (data-theme-mode on <html>).
+   Every other colour - fades, transparencies, gradients, glows, chart and
+   state colours - is derived ONCE below with color-mix(), so a theme never
+   repeats a colour list and light themes work the same way. Own themes from
+   the constructor are just these 12 values under [data-theme="custom-N"].
+   ========================================================================== */
+
+/* ---- Built-in themes: 12 colours each --------------------------------- */
+
+:root,
+[data-theme="dark-mystic"] {
+    --c-bg: #080613;
+    --c-surface: #17102e;
+    --c-text: #f3f1ff;
+    --c-muted: #a6a8c7;
+    --c-accent: #b49cff;
+    --c-accent-2: #4681ff;
+    --c-temp: #a56dff;
+    --c-humid: #4a80ff;
+    --c-success: #74e7c3;
+    --c-danger: #ff879f;
+    --c-warning: #f2b84b;
+    --c-on-accent: #140d25;
+}
+
+[data-theme="vibrant-glow"] {
+    --c-bg: #050413;
+    --c-surface: #13113c;
+    --c-text: #f7f5ff;
+    --c-muted: #b5b9dd;
+    --c-accent: #7bf2ff;
+    --c-accent-2: #ff33c8;
+    --c-temp: #ff58c9;
+    --c-humid: #4ce8ff;
+    --c-success: #72ffd0;
+    --c-danger: #ff738f;
+    --c-warning: #ffd166;
+    --c-on-accent: #041822;
+}
+
+/* «Лазурь»: light, messenger blue. */
+[data-theme="azure"] {
+    --c-bg: #e9f0f7;
+    --c-surface: #ffffff;
+    --c-text: #17212b;
+    --c-muted: #687784;
+    --c-accent: #1f97e8;
+    --c-accent-2: #6a5cff;
+    --c-temp: #f2884b;
+    --c-humid: #2aabee;
+    --c-success: #22b36b;
+    --c-danger: #e5484d;
+    --c-warning: #d99a1e;
+    --c-on-accent: #ffffff;
+}
+
+/* «Закат»: light, pink - purple - orange sunset gradient. */
+[data-theme="sunset"] {
+    --c-bg: #fbf2ef;
+    --c-surface: #ffffff;
+    --c-text: #262626;
+    --c-muted: #86787f;
+    --c-accent: #e1306c;
+    --c-accent-2: #833ab4;
+    --c-temp: #f77737;
+    --c-humid: #405de6;
+    --c-success: #1fa35c;
+    --c-danger: #ed4956;
+    --c-warning: #f0a020;
+    --c-on-accent: #ffffff;
+}
+
+/* ---- Mode: only numbers and neutral inks, no theme colours ------------ */
+
+:root,
+[data-theme-mode="dark"] {
+    color-scheme: dark;
+    --k-shadow: 0.46;
+    --k-glow-1: 22%;
+    --k-glow-2: 18%;
+    --k-glow-3: 9%;
+    --k-tint: 62%;
+    --k-card: 90%;
+    --k-card-2: 84%;
+    --k-soft: 6.5%;
+    --k-strong: 10%;
+    --k-inset: 36%;
+    --k-line-glow: 14;
+    --k-highlight: 10%;
+    --backdrop: color-mix(in srgb, var(--c-bg) 74%, transparent);
+}
+
+[data-theme-mode="light"] {
+    color-scheme: light;
+    --k-shadow: 0.12;
+    --k-glow-1: 20%;
+    --k-glow-2: 16%;
+    --k-glow-3: 8%;
+    --k-tint: 82%;
+    --k-card: 94%;
+    --k-card-2: 90%;
+    --k-soft: 4.5%;
+    --k-strong: 7%;
+    --k-inset: 60%;
+    --k-line-glow: 6;
+    --k-highlight: 60%;
+    --backdrop: rgb(20 24 32 / 0.34);
+}
+
+/* ---- Derived tokens (the only place colours are composed) ------------- */
+
+:root {
+    --font-ui: 'Sora', 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    --font-display: 'Sora', 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    --border-radius: 26px;
+    --radius-medium: 20px;
+    --radius-small: 16px;
+    --radius-pill: 999px;
+    --spacing: 16px;
+
+    /* Backgrounds and surfaces */
+    --bg-dark: var(--c-bg);
+    --bg-depth: color-mix(in srgb, var(--c-bg) 86%, var(--c-accent-2));
+    --bg-card: linear-gradient(162deg,
+        color-mix(in srgb, var(--c-surface) var(--k-card), transparent),
+        color-mix(in srgb, color-mix(in srgb, color-mix(in srgb, var(--c-surface) 65%, var(--c-bg)) 88%, var(--c-accent-2)) var(--k-card-2), transparent));
+    --bg-card-hover: linear-gradient(162deg,
+        color-mix(in srgb, color-mix(in srgb, var(--c-surface) 86%, var(--c-accent)) 94%, transparent),
+        color-mix(in srgb, color-mix(in srgb, var(--c-surface) 72%, var(--c-accent-2)) 88%, transparent));
+    --panel: color-mix(in srgb, var(--c-surface) var(--k-card), transparent);
+    --surface-soft: color-mix(in srgb, var(--c-text) var(--k-soft), transparent);
+    --surface-strong: color-mix(in srgb, var(--c-text) var(--k-strong), transparent);
+    --surface-inset: color-mix(in srgb, var(--c-bg) var(--k-inset), transparent);
+    --surface-outline: color-mix(in srgb, var(--c-accent) 18%, transparent);
+    --surface-highlight: color-mix(in srgb, #ffffff var(--k-highlight), transparent);
+    --surface-shadow: 0 26px 74px rgb(0 0 0 / var(--k-shadow));
+    --surface-shadow-hover: 0 34px 94px rgb(0 0 0 / calc(var(--k-shadow) + 0.08));
+    --surface-shadow-soft: 0 16px 38px rgb(0 0 0 / calc(var(--k-shadow) * 0.75));
+    --surface-glow: linear-gradient(145deg,
+        color-mix(in srgb, var(--c-accent) 12%, transparent),
+        color-mix(in srgb, var(--c-accent-2) 4%, transparent));
+    --bg-glow-1: color-mix(in srgb, var(--c-accent) var(--k-glow-1), transparent);
+    --bg-glow-2: color-mix(in srgb, var(--c-accent-2) var(--k-glow-2), transparent);
+    --bg-glow-3: color-mix(in srgb, var(--c-success) var(--k-glow-3), transparent);
+
+    /* Text and lines */
+    --text-primary: var(--c-text);
+    --text-secondary: var(--c-muted);
+    --text-on-accent: var(--c-on-accent);
+    --divider-color: color-mix(in srgb, var(--c-accent) 16%, transparent);
+    --control-border: color-mix(in srgb, var(--c-text) 9%, transparent);
+
+    /* Accent: solid, soft and the «wow» gradient */
+    --primary: var(--c-accent);
+    --primary-soft: color-mix(in srgb, var(--c-accent) 18%, transparent);
+    --btn-hover-bg: color-mix(in srgb, var(--c-accent) 14%, transparent);
+    --status-info-bg: color-mix(in srgb, var(--c-accent) 12%, transparent);
+    --accent-gradient: linear-gradient(135deg, var(--c-accent) 0%, color-mix(in oklab, var(--c-accent) 50%, var(--c-accent-2)) 55%, var(--c-accent-2) 100%);
+
+    /* Readings */
+    --temp-color: var(--c-temp);
+    --humid-color: var(--c-humid);
+
+    /* States: the state colour pulled toward the text colour by the mode tint */
+    --danger-color: color-mix(in srgb, var(--c-danger) var(--k-tint), var(--c-text));
+    --danger-bg: color-mix(in srgb, var(--c-danger) 22%, transparent);
+    --danger-button-bg: color-mix(in srgb, var(--c-danger) 86%, transparent);
+    --success-color: color-mix(in srgb, var(--c-success) var(--k-tint), var(--c-text));
+    --warning-color: color-mix(in srgb, var(--c-warning) var(--k-tint), var(--c-text));
+    --warning-bg: color-mix(in srgb, var(--c-warning) 14%, transparent);
+    --relay-on-color: var(--c-success);
+    --relay-on-glow: color-mix(in srgb, var(--c-success) 24%, transparent);
+    --relay-off-color: var(--c-danger);
+    --relay-off-glow: color-mix(in srgb, var(--c-danger) 22%, transparent);
+    --relay-idle-color: color-mix(in srgb, var(--c-muted) 80%, var(--c-accent));
+    --relay-idle-glow: color-mix(in srgb, var(--c-muted) 12%, transparent);
+
+    /* Chart */
+    --chart-temp-line: var(--c-temp);
+    --chart-temp-fill: color-mix(in srgb, var(--c-temp) 16%, transparent);
+    --chart-humid-line: var(--c-humid);
+    --chart-humid-fill: color-mix(in srgb, var(--c-humid) 14%, transparent);
+    --chart-grid: color-mix(in srgb, var(--c-text) 7%, transparent);
+    --chart-ticks-x: color-mix(in srgb, var(--c-muted) 85%, var(--c-bg));
+    --chart-axis-pill-border: color-mix(in srgb, var(--c-accent) 18%, transparent);
+    --chart-temp-pill-bg: color-mix(in srgb, var(--c-temp) 13%, transparent);
+    --chart-humid-pill-bg: color-mix(in srgb, var(--c-humid) 12%, transparent);
+    --chart-line-width: 2.8;
+    --chart-line-glow: var(--k-line-glow);
+    --chart-hover-point-radius: 4.5;
+    --chart-hover-point-border: 2;
+    --chart-grid-width: 1;
+    --chart-grid-dash-a: 3;
+    --chart-grid-dash-b: 10;
+    --chart-axis-label-size: 13;
+    --chart-axis-label-padding-x: 10;
+    --chart-axis-label-padding-y: 5;
+    --chart-tick-size: 10;
+    --chart-y-tick-size: 10;
+    --chart-time-btn-size: 0.82em;
+
+    /* Tooltips */
+    --tooltip-bg: color-mix(in srgb, var(--c-surface) 96%, transparent);
+    --tooltip-border: var(--c-accent);
+    --tooltip-text: var(--c-text);
+
+    /* Onboarding aliases */
+    --text: var(--c-text);
+    --muted: var(--c-muted);
+    --accent: var(--c-accent);
+    --accent-soft: color-mix(in srgb, var(--c-accent) 18%, transparent);
+    --line: var(--control-border);
+    --danger: var(--danger-color);
+    --success: var(--success-color);
+}
+
+body {
+    font-family: var(--font-ui);
+}
+
+.control-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(100%, 360px);
+}
+
+.selection-panel {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--surface-soft);
+    border: 1px solid var(--control-border);
+    padding: 10px 12px;
+    border-radius: 18px;
+    box-shadow: inset 0 1px 0 var(--surface-highlight);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+.selection-panel-label {
+    color: var(--text-secondary);
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1;
+}
+
+.segmented-control {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    width: 100%;
+}
+
+.language-switcher-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.segmented-btn {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: var(--surface-strong);
+    color: var(--text-primary);
+    padding: 8px 12px;
+    font-family: var(--font-ui);
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.1;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.segmented-btn:hover {
+    background: var(--btn-hover-bg);
+    transform: translateY(-1px);
+}
+
+.segmented-btn.active {
+    background: var(--accent-gradient);
+    color: var(--text-on-accent);
+}
+
+@media (max-width: 640px) {
+    .control-stack {
+        width: 100%;
+    }
+
+    .selection-panel {
+        padding: 9px 10px;
+    }
+
+    .selection-panel-label {
+        font-size: 0.72rem;
+    }
+
+    .segmented-btn {
+        padding: 8px 10px;
+        font-size: 0.7rem;
+    }
+}

@@ -6,10 +6,12 @@
 // - app/*: the box's dashboard, downloaded through the broker by the loader
 //   into the "gh-ui" cache. app/index.html gets the shim injected as its first
 //   script, and its /api/bootstrap.js (absolute, outside our scope) is
-//   rewritten to app/bootstrap.js (last retained copy, cached by the shim).
-const SHELL_CACHE = 'gh-shell-v2';
+//   rewritten to app/bootstrap.js (last retained copy, cached by the loader
+//   and the shim).
+const SHELL_CACHE = 'gh-shell-v3';
 const UI_CACHE = 'gh-ui';
 const SHELL = ['./', 'index.html', 'gh-remote.js', 'manifest.webmanifest',
+    'css/theme-system.css', 'fonts/sora-latin.woff2',
     'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 const scopeUrl = new URL('./', self.location.href);
@@ -17,7 +19,7 @@ const appBase = new URL('app/', scopeUrl).href;
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(SHELL_CACHE)
-        .then((cache) => cache.addAll(SHELL))
+        .then((cache) => cache.addAll(SHELL.map((path) => new Request(path, { cache: 'reload' }))))
         .then(() => self.skipWaiting()));
 });
 

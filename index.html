@@ -3,112 +3,287 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#11151c">
+<meta name="theme-color" content="#080613">
 <meta name="referrer" content="no-referrer">
 <title>GreenHouse</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="css/theme-system.css">
+<script src="gh-remote.js"></script>
+<script>
+    // Before the first frame: the theme the box had last time. Colours are
+    // registered, so a later change flows through everything derived from them.
+    (function () {
+        const define = (name, syntax, initialValue) => {
+            try {
+                CSS.registerProperty({ name, syntax, inherits: true, initialValue });
+            } catch (error) {
+                /* not supported: themes switch without the flow */
+            }
+        };
+        ['bg', 'surface', 'text', 'muted', 'accent', 'accent-2', 'temp', 'humid', 'success',
+            'danger', 'warning', 'on-accent'].forEach((seed) => define(`--c-${seed}`, '<color>', 'transparent'));
+        ['k-glow-1', 'k-glow-2', 'k-glow-3', 'k-card', 'k-card-2', 'k-highlight', 'k-tint',
+            'k-soft', 'k-strong'].forEach((name) => define(`--${name}`, '<percentage>', '0%'));
+        define('--k-shadow', '<number>', '0');
+        window.ghStart = GhRemote.appearance.restore();
+        // An installed app starts as a splash, the browser page as a card.
+        const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        document.documentElement.dataset.view = standalone && GhRemote.loader.loadConfig() ? 'splash' : 'card';
+    })();
+</script>
 <style>
-    :root {
-        color-scheme: dark;
-        --bg: #11151c;
-        --card: #1a2029;
-        --line: #2a323e;
-        --text: #e9edf2;
-        --muted: #9aa5b4;
-        --accent: #6fcf97;
-        --accent-2: #3fb6a8;
-        --danger: #ff8a80;
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { height: 100%; background: var(--c-bg); }
+    html.flow {
+        --t: 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+        transition: --c-bg var(--t), --c-surface var(--t), --c-text var(--t), --c-muted var(--t),
+            --c-accent var(--t), --c-accent-2 var(--t), --c-temp var(--t), --c-humid var(--t),
+            --c-success var(--t), --c-danger var(--t), --c-warning var(--t), --c-on-accent var(--t),
+            --k-glow-1 var(--t), --k-glow-2 var(--t), --k-glow-3 var(--t), --k-card var(--t),
+            --k-card-2 var(--t), --k-highlight var(--t), --k-tint var(--t), --k-soft var(--t),
+            --k-strong var(--t), --k-shadow var(--t);
     }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; }
+    /* Same canvas as the dashboard: «Открыть» continues it. */
     body {
-        background: var(--bg);
-        color: var(--text);
-        font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        margin: 0;
+        min-height: 100%;
+        background:
+            radial-gradient(circle at 12% 14%, var(--bg-glow-1), transparent 34%),
+            radial-gradient(circle at 88% 18%, var(--bg-glow-2), transparent 32%),
+            radial-gradient(circle at 50% 100%, var(--bg-glow-3), transparent 42%),
+            linear-gradient(160deg, var(--bg-dark), var(--bg-depth));
+        background-attachment: fixed;
+        color: var(--text-primary);
+        font-size: 16px;
+        line-height: 1.45;
         display: flex;
         align-items: center;
         justify-content: center;
+        overflow-x: hidden;
         padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
     }
+    body { min-height: 100vh; min-height: 100dvh; }
     main {
         width: 100%;
         max-width: 380px;
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 20px;
-        padding: 24px 20px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    /* ---- Mushroom in the theme colours ---- */
+    .hero {
+        position: relative;
+        width: 148px;
+        height: 148px;
+        margin-bottom: 6px;
+        transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    [data-view="splash"] .hero { width: 188px; height: 188px; }
+    .halo {
+        position: absolute;
+        inset: -46%;
+        pointer-events: none;
+        background:
+            radial-gradient(circle closest-side at 43% 45%, color-mix(in srgb, var(--c-accent) 48%, transparent), color-mix(in srgb, var(--c-accent) 16%, transparent) 55%, transparent),
+            radial-gradient(circle closest-side at 57% 55%, color-mix(in srgb, var(--c-accent-2) 42%, transparent), color-mix(in srgb, var(--c-accent-2) 14%, transparent) 55%, transparent);
+        opacity: 0.62;
+        transform: scale(0.94);
+        transition: opacity 0.6s ease;
+    }
+    .hero svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+    .busy .halo { animation: breathe 2.6s ease-in-out infinite; }
+    .busy .twinkle { animation: twinkle 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .busy .twinkle:nth-of-type(2) { animation-delay: 0.9s; }
+    .busy .twinkle:nth-of-type(3) { animation-delay: 1.7s; }
+    .failed .halo { opacity: 0.24; }
+    .failed .hero svg { opacity: 0.78; }
+    .hero svg { transition: opacity 0.6s ease; }
+    @keyframes breathe {
+        0%, 100% { opacity: 0.5; transform: scale(0.9); }
+        50% { opacity: 0.95; transform: scale(1.06); }
+    }
+    @keyframes twinkle {
+        0%, 100% { opacity: 0.35; transform: scale(0.7); }
+        50% { opacity: 1; transform: scale(1.1); }
+    }
+    .s-a { stop-color: var(--c-accent); }
+    .s-m { stop-color: color-mix(in oklab, var(--c-accent) 50%, var(--c-accent-2)); }
+    .s-b { stop-color: var(--c-accent-2); }
+    .neon {
+        filter:
+            drop-shadow(0 0 5px color-mix(in srgb, var(--c-accent) 60%, transparent))
+            drop-shadow(0 0 26px color-mix(in srgb, var(--c-accent-2) 55%, transparent));
+    }
+    [data-theme-mode="light"] .neon {
+        filter:
+            drop-shadow(0 10px 22px color-mix(in srgb, var(--c-accent) 34%, transparent))
+            drop-shadow(0 2px 6px color-mix(in srgb, var(--c-accent-2) 30%, transparent));
+    }
+    /* Light themes: a solid gradient cap; dark ones: a neon tube. */
+    .cap-fill { fill: url(#gCap); fill-opacity: 0.3; stroke: url(#gCap); stroke-width: 12; stroke-linejoin: round; }
+    .stem-fill { fill: url(#gStem); fill-opacity: 0.2; stroke: url(#gStem); stroke-width: 11; stroke-linejoin: round; }
+    [data-theme-mode="light"] .cap-fill { fill-opacity: 1; }
+    [data-theme-mode="light"] .stem-fill { fill-opacity: 0.16; }
+    .shine { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; opacity: 0.9; }
+    .bolt { fill: color-mix(in srgb, var(--c-warning) 40%, #fff); stroke: var(--c-warning); stroke-width: 4; stroke-linejoin: round; }
+    [data-theme-mode="light"] .bolt { fill: #fff; stroke: #fff; }
+    .tw-a { fill: var(--c-accent); }
+    .tw-b { fill: var(--c-accent-2); }
+    .tw-c { fill: color-mix(in srgb, var(--c-text) 80%, var(--c-accent)); }
+
+    h1 {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 1.7rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        line-height: 1.15;
+        background: var(--accent-gradient);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+    #boxLine { color: var(--text-secondary); font-size: 0.88rem; min-height: 1.3em; margin-top: 4px; }
+
+    /* ---- Progress ---- */
+    .bar {
+        position: relative;
+        width: 100%;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--surface-strong);
+        overflow: hidden;
+    }
+    .bar > span {
+        display: block; height: 100%; width: 0; border-radius: 3px;
+        background: var(--accent-gradient);
+        transition: width 0.25s ease;
+    }
+    .bar.waiting > span {
+        width: 42%;
+        transition: none;
+        background: linear-gradient(90deg, transparent, var(--c-accent), var(--c-accent-2), transparent);
+        animation: sweep 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+    @keyframes sweep { from { transform: translateX(-110%); } to { transform: translateX(250%); } }
+    #splashBar { width: 132px; height: 4px; margin-top: 22px; transition: opacity 0.3s ease; }
+    [data-view="card"] #splashBar { display: none; }
+
+    /* ---- Card ---- */
+    .reveal {
+        width: 100%;
+        display: grid;
+        grid-template-rows: 1fr;
+        margin-top: 18px;
+        transition: grid-template-rows 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s ease 0.1s, margin 0.5s ease;
+    }
+    [data-view="splash"] .reveal { grid-template-rows: 0fr; opacity: 0; margin-top: 0; visibility: hidden; }
+    .reveal > div { min-height: 0; min-width: 0; }
+    [data-view="splash"] .reveal > div { overflow: hidden; }
+    .card {
+        position: relative;
+        width: 100%;
+        overflow: hidden;
+        background: var(--bg-card);
+        border: 1px solid var(--surface-outline);
+        border-radius: var(--border-radius);
+        box-shadow: var(--surface-shadow-soft), inset 0 1px 0 var(--surface-highlight);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        padding: 20px;
         display: flex;
         flex-direction: column;
         gap: 14px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand img { width: 40px; height: 40px; }
-    .brand h1 { font-size: 1.15rem; margin: 0; font-weight: 600; }
-    .brand small { display: block; color: var(--muted); font-size: 0.85rem; }
+    .card::before { content: ""; position: absolute; inset: 0; background: var(--surface-glow); pointer-events: none; }
+    .card > * { position: relative; }
     p { margin: 0; }
-    .muted { color: var(--muted); font-size: 0.92rem; }
-    .error { color: var(--danger); }
-    .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-    .bar > span {
-        display: block; height: 100%; width: 0;
-        background: linear-gradient(90deg, var(--accent), var(--accent-2));
-        transition: width 0.25s ease;
-    }
+    .muted { color: var(--text-secondary); font-size: 0.92rem; }
+    .error { color: var(--danger-color); }
     .actions { display: flex; gap: 10px; }
-    .actions.column { flex-direction: column; }
     button {
         flex: 1;
-        min-height: 46px;
-        border-radius: 12px;
-        border: 1px solid var(--line);
-        background: transparent;
-        color: var(--text);
+        min-height: 48px;
+        border-radius: var(--radius-small);
+        border: 1px solid var(--control-border);
+        background: var(--surface-strong);
+        color: var(--text-primary);
         font: inherit;
         font-weight: 600;
         cursor: pointer;
+        transition: transform 0.12s ease;
     }
-    button.primary {
-        border: 0;
-        color: #0d1a14;
-        background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    }
+    button:active { transform: scale(0.975); }
+    button:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+    button.primary { border: 0; color: var(--text-on-accent); background: var(--accent-gradient); }
     button:disabled { opacity: 0.5; cursor: default; }
     .link {
-        background: none; border: 0; min-height: 0; padding: 4px 0;
-        color: var(--muted); font-weight: 400; font-size: 0.85rem; text-decoration: underline;
+        flex: none; align-self: center;
+        background: none; border: 0; min-height: 0; padding: 10px 14px; margin-top: 8px;
+        color: var(--text-secondary); font-weight: 400; font-size: 0.85rem;
     }
-    .hidden { display: none !important; }
+    .hidden, [data-view="splash"] .link { display: none !important; }
+    @media (max-height: 560px) { .hero { width: 104px; height: 104px; } }
+    @media (prefers-reduced-motion: reduce) {
+        *, html.flow { animation: none !important; transition: none !important; }
+        .bar.waiting > span { width: 100%; opacity: 0.6; }
+    }
 </style>
 </head>
 <body>
-<main>
-    <div class="brand">
-        <img src="icon.svg" alt="">
-        <div>
-            <h1 data-t="title">GreenHouse</h1>
-            <small id="boxLine"></small>
-        </div>
+<main id="main">
+    <div class="hero" aria-hidden="true">
+        <div class="halo"></div>
+        <svg viewBox="40 60 432 420">
+            <defs>
+                <linearGradient id="gCap" x1="0" y1="0" x2="1" y2="0.6">
+                    <stop class="s-a" offset="0"/><stop class="s-m" offset="0.55"/><stop class="s-b" offset="1"/>
+                </linearGradient>
+                <linearGradient id="gStem" x1="0" y1="0" x2="0" y2="1">
+                    <stop class="s-m" offset="0"/><stop class="s-b" offset="1"/>
+                </linearGradient>
+            </defs>
+            <g class="neon">
+                <path class="stem-fill" d="M220 292c0 50-5 84-12 112-4 16 12 22 48 22s52-6 48-22c-7-28-12-62-12-112z"/>
+                <path class="cap-fill" d="M100 270C100 168 170 98 256 98s156 70 156 172c0 13-13 21-26 17-40-11-82-16-130-16s-90 5-130 16c-13 4-26-4-26-17z"/>
+                <path class="bolt" d="M206 248l38-62-8 46 34-6-40 66 10-48z"/>
+            </g>
+            <path class="shine" d="M150 210c16-46 56-76 106-80"/>
+            <g>
+                <path class="twinkle tw-a" d="M84 112l6 18 18 6-18 6-6 18-6-18-18-6 18-6z"/>
+                <path class="twinkle tw-b" d="M430 88l5 14 14 5-14 5-5 14-5-14-14-5 14-5z"/>
+                <path class="twinkle tw-c" d="M424 330l4 12 12 4-12 4-4 12-4-12-12-4 12-4z"/>
+            </g>
+        </svg>
     </div>
-    <p id="message"></p>
-    <div class="bar hidden" id="bar"><span id="barFill"></span></div>
-    <p class="muted hidden" id="hint"></p>
-    <!-- Secondary left, primary right. -->
-    <div class="actions hidden" id="actions">
-        <button type="button" id="installButton" class="hidden" data-t="install">Установить</button>
-        <button type="button" id="retryButton" class="hidden" data-t="retry">Повторить</button>
-        <button type="button" id="openButton" class="primary hidden" data-t="open">Открыть</button>
-    </div>
+    <h1>GreenHouse</h1>
+    <div id="boxLine"></div>
+    <div class="bar waiting" id="splashBar"><span></span></div>
+    <div class="reveal"><div>
+        <section class="card">
+            <p id="message" role="status" aria-live="polite"></p>
+            <div class="bar hidden" id="bar"><span id="barFill"></span></div>
+            <p class="muted hidden" id="hint"></p>
+            <!-- Secondary left, primary right. -->
+            <div class="actions hidden" id="actions">
+                <button type="button" id="installButton" class="hidden" data-t="install">Установить</button>
+                <button type="button" id="retryButton" class="hidden" data-t="retry">Повторить</button>
+                <button type="button" id="openButton" class="primary hidden" data-t="open">Открыть</button>
+            </div>
+        </section>
+    </div></div>
     <button type="button" class="link hidden" id="forgetButton" data-t="forget">Забыть этот бокс</button>
 </main>
-<script src="gh-remote.js"></script>
 <script>
 (function () {
     'use strict';
     const L = GhRemote.loader;
+    const A = GhRemote.appearance;
+    const SPLASH_MAX_MS = 4000;
     const RU = {
-        title: 'GreenHouse',
         install: 'Установить',
         retry: 'Повторить',
         open: 'Открыть',
@@ -134,7 +309,6 @@
         forgetConfirm: 'Забыть бокс и удалить сохранённый интерфейс с телефона?'
     };
     const EN = {
-        title: 'GreenHouse',
         install: 'Install',
         retry: 'Try again',
         open: 'Open',
@@ -159,34 +333,81 @@
         cachedFallback: 'You can open the saved interface.',
         forgetConfirm: 'Forget the box and delete the saved interface from this phone?'
     };
-    const dict = /^ru\b/i.test(navigator.language || 'ru') ? RU : EN;
+    // The box's language once known, the phone's until then.
+    let dict = null;
     const t = (key, params) => String(dict[key] || key).replace(/\{(\w+)\}/g, (m, name) => (params && params[name] != null ? params[name] : ''));
-    document.documentElement.lang = dict === RU ? 'ru' : 'en';
-    document.querySelectorAll('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
-
     const $ = (id) => document.getElementById(id);
     const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
     let installPrompt = null;
+    let uiReady = false;  // installing makes sense once the interface is here
 
     function show(id, visible) { $(id).classList.toggle('hidden', !visible); }
 
-    function setMessage(text, isError) {
-        $('message').textContent = text;
-        $('message').classList.toggle('error', !!isError);
+    // What is on the page now, so a language change can say it again.
+    const said = { message: [], hint: [], box: null };
+
+    function renderText() {
+        document.querySelectorAll('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
+        const line = (parts) => parts.map((part) => t(part[0], part[1])).join(' ');
+        const message = line(said.message);
+        if ($('message').textContent !== message) {
+            $('message').textContent = message;
+        }
+        $('hint').textContent = line(said.hint);
+        $('boxLine').textContent = said.box ? t('box', { id: said.box }) : '';
     }
 
+    function setLanguage(language) {
+        const next = (language || navigator.language || 'ru').toLowerCase().startsWith('ru') ? RU : EN;
+        if (next !== dict) {
+            dict = next;
+            document.documentElement.lang = dict === RU ? 'ru' : 'en';
+            renderText();
+        }
+    }
+
+    // parts: [key, params] each. state: 'busy' | 'failed' | ''.
+    function setMessage(parts, state) {
+        said.message = parts;
+        renderText();
+        $('message').classList.toggle('error', state === 'failed');
+        $('main').classList.toggle('busy', state === 'busy');
+        $('main').classList.toggle('failed', state === 'failed');
+    }
+
+    function setHint(parts) {
+        said.hint = parts;
+        renderText();
+        show('hint', parts.length > 0);
+    }
+
+    // null: no bar; 'waiting': it runs without a figure.
     function setProgress(percent) {
         show('bar', percent != null);
-        $('barFill').style.width = `${percent || 0}%`;
+        $('bar').classList.toggle('waiting', percent === 'waiting');
+        $('barFill').style.width = typeof percent === 'number' ? `${percent}%` : '';
+    }
+
+    function showCard() {
+        document.documentElement.dataset.view = 'card';
+    }
+
+    function wear(appearance) {
+        A.paint(appearance);
+        setLanguage(appearance.language);
     }
 
     window.addEventListener('beforeinstallprompt', (event) => {
         event.preventDefault();
         installPrompt = event;
-        show('installButton', true);
-        show('actions', true);
+        showInstall();
     });
+
+    function showInstall() {
+        show('installButton', uiReady && !!installPrompt);
+        if (uiReady) show('actions', true);
+    }
 
     $('installButton').addEventListener('click', async () => {
         if (!installPrompt) return;
@@ -197,9 +418,7 @@
     });
 
     async function openApp() {
-        if ('serviceWorker' in navigator) {
-            await navigator.serviceWorker.ready;
-        }
+        await navigator.serviceWorker.ready;
         window.location.replace('app/');
     }
 
@@ -207,10 +426,7 @@
     $('retryButton').addEventListener('click', () => run());
     $('forgetButton').addEventListener('click', async () => {
         if (!window.confirm(t('forgetConfirm'))) return;
-        L.forgetConfig();
-        if (typeof caches !== 'undefined') {
-            await caches.delete('gh-ui');
-        }
+        await L.forgetBox();
         window.location.reload();
     });
 
@@ -218,48 +434,61 @@
 
     async function run() {
         const cfg = L.loadConfig();
-        show('retryButton', false);
-        show('openButton', false);
-        show('hint', false);
+        uiReady = false;
+        ['retryButton', 'openButton', 'installButton', 'actions'].forEach((id) => show(id, false));
+        setHint([]);
         if (!cfg) {
-            setMessage(t('noConfig'));
+            setMessage([['noConfig']], '');
             setProgress(null);
+            showCard();
             return;
         }
-        $('boxLine').textContent = t('box', { id: cfg.id });
+        said.box = cfg.id;
+        setMessage([['connect']], 'busy');
+        setProgress('waiting');
+        // A long connect explains itself.
+        const splashTimer = setTimeout(showCard, SPLASH_MAX_MS);
         show('forgetButton', true);
         const cached = await L.hasCachedUi();
         try {
             const result = await L.syncUi(cfg, ({ stage, percent }) => {
-                if (stage === 'connect') { setMessage(t('connect')); setProgress(null); }
-                if (stage === 'download') { setMessage(t('download', { percent })); setProgress(percent); }
-                if (stage === 'store') { setMessage(t('store')); setProgress(99); }
-            });
+                if (stage === 'download') {
+                    setMessage([['download', { percent }]], 'busy');
+                    setProgress(percent);
+                    showCard();
+                }
+                if (stage === 'store') { setMessage([['store']], 'busy'); setProgress(99); }
+            }, wear);
             setProgress(null);
             if (navigator.storage && navigator.storage.persist) {
                 navigator.storage.persist().catch(() => {});
             }
             if (standalone && !result.updated) {
+                clearTimeout(splashTimer);
                 openApp();
                 return;
             }
-            const lines = [t(result.updated && !result.first ? 'readyUpdated' : 'ready', { fw: result.fw || '' })];
-            lines.push(t(result.online === false ? 'offline' : 'online'));
-            setMessage(lines.join(' '));
+            setMessage([
+                [result.updated && !result.first ? 'readyUpdated' : 'ready', { fw: result.fw || '' }],
+                [result.online === false ? 'offline' : 'online']
+            ], '');
             if (!standalone) {
-                $('hint').textContent = isIos ? `${t('installHint')} ${t('iosHint')}` : t('installHint');
-                show('hint', true);
+                setHint(isIos ? [['installHint'], ['iosHint']] : [['installHint']]);
             }
+            showCard();
             show('openButton', true);
-            show('actions', true);
+            uiReady = true;
+            showInstall();
         } catch (error) {
+            clearTimeout(splashTimer);
             setProgress(null);
             const key = ERRORS[error && error.code] || 'errNetwork';
             if (cached && standalone && (error.code === 'network' || error.code === 'no_ui')) {
                 openApp();  // offline start: the dashboard explains the rest
                 return;
             }
-            setMessage(cached ? `${t(key)} ${t('cachedFallback')}` : t(key), true);
+            setMessage(cached ? [[key], ['cachedFallback']] : [[key]], 'failed');
+            showCard();
             show('retryButton', true);
             show('openButton', cached);
             show('actions', true);
@@ -267,8 +496,10 @@
     }
 
     async function start() {
+        setLanguage(window.ghStart && window.ghStart.language);
         if (!('serviceWorker' in navigator) || typeof caches === 'undefined' || typeof DecompressionStream === 'undefined') {
-            setMessage(t('noSupport'), true);
+            setMessage([['noSupport']], 'failed');
+            showCard();
             return;
         }
         navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -276,11 +507,19 @@
         if (fromLink) {
             const previous = L.loadConfig();
             if (previous && previous.id !== fromLink.id) {
-                L.forgetConfig();  // another box: its UI is downloaded again
+                await L.forgetBox();  // another box: its own UI and theme
             }
             L.saveConfig(fromLink);
             // The password must not stay in the address bar or history.
             history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+        // From the next frame on theme changes flow.
+        requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add('flow')));
+        const cfg = L.loadConfig();
+        if (cfg && !window.ghStart) {
+            // Kept by an older version of this page: no snapshot yet.
+            const kept = await A.cached(cfg).catch(() => null);
+            if (kept) wear(kept);
         }
         run();
     }
