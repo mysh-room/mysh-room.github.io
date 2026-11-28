@@ -7,10 +7,10 @@
 //   into the "gh-ui" cache. app/index.html gets the shim injected as its first
 //   script, and its /api/bootstrap.js (absolute, outside our scope) is
 //   rewritten to app/bootstrap.js (last retained copy, cached by the shim).
-const SHELL_CACHE = 'gh-shell-v1';
+const SHELL_CACHE = 'gh-shell-v2';
 const UI_CACHE = 'gh-ui';
 const SHELL = ['./', 'index.html', 'gh-remote.js', 'manifest.webmanifest',
-    'icon.svg', 'icon-192.png', 'icon-512.png'];
+    'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 const scopeUrl = new URL('./', self.location.href);
 const appBase = new URL('app/', scopeUrl).href;
