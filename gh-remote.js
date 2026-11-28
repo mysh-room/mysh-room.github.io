@@ -513,6 +513,10 @@
         if (method === 'POST' && route === '/api/crash/send') {
             return true;
         }
+        if (method === 'POST' && ['/api/diary/start', '/api/diary/note',
+            '/api/diary/finish'].indexOf(route) >= 0) {
+            return true;
+        }
         return (method === 'POST' || method === 'PUT') && route === '/api/themes';
     }
 
