@@ -8,11 +8,13 @@
 //   script, and its /api/bootstrap.js (absolute, outside our scope) is
 //   rewritten to app/bootstrap.js (last retained copy, cached by the loader
 //   and the shim).
-const SHELL_CACHE = 'gh-shell-v3';
+const SHELL_CACHE = 'gh-shell-v4';
 const UI_CACHE = 'gh-ui';
 const SHELL = ['./', 'index.html', 'gh-remote.js', 'manifest.webmanifest',
     'css/theme-system.css', 'fonts/sora-latin.woff2',
     'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
+
+let replacedShell = false;
 
 const scopeUrl = new URL('./', self.location.href);
 const appBase = new URL('app/', scopeUrl).href;
@@ -25,11 +27,28 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
     event.waitUntil(caches.keys()
-        .then((keys) => Promise.all(keys
-            .filter((key) => key.startsWith('gh-shell-') && key !== SHELL_CACHE)
-            .map((key) => caches.delete(key))))
-        .then(() => self.clients.claim()));
+        .then((keys) => keys.filter((key) => key.startsWith('gh-shell-') && key !== SHELL_CACHE))
+        .then((keys) => {
+            replacedShell = keys.length > 0;
+            return Promise.all(keys.map((key) => caches.delete(key)));
+        })
+        .then(() => self.clients.claim())
+        .then(() => { showFreshLoader(); }));
 });
+
+// The loader page on screen came from the previous shell (cache first): show
+// the new one at once instead of on the next start. The dashboard (app/) is
+// left alone, and so is the very first visit (no previous shell). Not part of
+// the activation: the new page load waits for the activation to end.
+async function showFreshLoader() {
+    if (!replacedShell) {
+        return;
+    }
+    const windows = await self.clients.matchAll({ type: 'window' });
+    await Promise.all(windows
+        .filter((client) => client.url.startsWith(scopeUrl.href) && !client.url.startsWith(appBase))
+        .map((client) => client.navigate(client.url).catch(() => null)));
+}
 
 async function serveAppIndex() {
     const cache = await caches.open(UI_CACHE);
