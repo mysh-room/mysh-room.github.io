@@ -21,6 +21,9 @@
     const STATUS_STALE_MS = 40000;
     const STATUS_WAIT_MS = 3500;
     const BOOTSTRAP_WAIT_MS = 1500;
+    const UI_TRY_KEY = 'ghUiTry';      // sessionStorage {build, at}
+    const UI_RETRY_MS = 10 * 60000;    // the same new build is tried again
+    const UI_QUIET_MS = 10000;         // no refresh right after user input
 
     // ------------------------------------------------------------ codec
 
@@ -698,14 +701,15 @@
             onFile = null;
 
             report('store', 99);
+            // Checked before the first write: the saved UI stays whole.
+            if (wanted.some((file) => Number(file.n) && files.get(file.p).length !== Number(file.n))) {
+                const error = new Error('timeout');  // a stale / partial file
+                error.code = 'timeout';
+                throw error;
+            }
             const keep = new Set();
             for (const file of wanted) {
                 let bytes = files.get(file.p);
-                if (Number(file.n) && bytes.length !== Number(file.n)) {
-                    const error = new Error('timeout');  // a stale / partial file
-                    error.code = 'timeout';
-                    throw error;
-                }
                 if (file.z) {
                     bytes = await inflate(bytes);
                 }
@@ -731,6 +735,17 @@
         } finally {
             client.close();
         }
+    }
+
+    // The open dashboard (opened with the UI `record`) should go through the
+    // loader: the box published another build. The same build is not tried
+    // again for a while, so a download that fails cannot make a loop.
+    function uiRefreshNeeded(record, boxId, manifest, tried, now) {
+        if (!record || !record.build || record.id !== boxId ||
+            !manifest || manifest.v !== 1 || !manifest.build || manifest.build === record.build) {
+            return false;
+        }
+        return !tried || tried.build !== manifest.build || now < tried.at || now - tried.at >= UI_RETRY_MS;
     }
 
     async function hasCachedUi() {
@@ -850,6 +865,76 @@
             root.addEventListener('load', update);
         }
 
+        // A new UI build on the broker while this page is open (a firmware
+        // update; an app the phone brought back from the background; a
+        // bookmark to app/, past the loader): download it through the loader,
+        // which comes back here by itself ("#refresh"). Never under the
+        // user's hands.
+        const opened = loadUiRecord();
+        let lastInputAt = -Infinity;
+        let refreshBuild = '';
+        let refreshTimer = null;
+
+        function refreshTried() {
+            try {
+                return JSON.parse(root.sessionStorage.getItem(UI_TRY_KEY) || 'null');
+            } catch (error) {
+                return null;
+            }
+        }
+
+        function userBusy() {
+            if (Date.now() - lastInputAt < UI_QUIET_MS) {
+                return true;
+            }
+            const focused = doc.activeElement;
+            if (focused && focused.matches('textarea, select, [contenteditable], ' +
+                'input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button])')) {
+                return true;
+            }
+            for (const entry of state.pending.values()) {
+                if (entry.writes) {
+                    return true;
+                }
+            }
+            return Array.from(doc.querySelectorAll('[aria-modal="true"]'))
+                .some((dialog) => !dialog.closest('.hidden, [aria-hidden="true"]'));
+        }
+
+        function tryRefresh() {
+            if (doc.hidden || doc.readyState !== 'complete' || !state.connected || userBusy()) {
+                return;
+            }
+            clearInterval(refreshTimer);
+            refreshTimer = null;
+            try {
+                root.sessionStorage.setItem(UI_TRY_KEY, JSON.stringify({ build: refreshBuild, at: Date.now() }));
+            } catch (error) {
+                return;  // without the mark a failing download would loop
+            }
+            root.location.replace('../#refresh');
+        }
+
+        function onManifest(text) {
+            let manifest = null;
+            try {
+                manifest = JSON.parse(text);
+            } catch (error) {
+                return;
+            }
+            clearInterval(refreshTimer);
+            refreshTimer = null;
+            if (!uiRefreshNeeded(opened, cfg.id, manifest, refreshTried(), Date.now())) {
+                return;
+            }
+            refreshBuild = manifest.build;
+            refreshTimer = setInterval(tryRefresh, 1000);
+        }
+
+        ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'keydown', 'input'].forEach((type) => {
+            root.addEventListener(type, () => { lastInputAt = Date.now(); }, { capture: true, passive: true });
+        });
+
         function onMessage(topic, payload) {
             if (topic === `${P}/api/status`) {
                 state.status = decoder.decode(payload);
@@ -869,6 +954,8 @@
                 state.sockets.forEach((socket) => socket.deliver(text));
             } else if (topic === `${P}/api/bootstrap.js`) {
                 storeBootstrap(cfg, decoder.decode(payload)).catch(() => {});
+            } else if (topic === `${P}/ui/manifest`) {
+                onManifest(decoder.decode(payload));
             } else if (topic === `${P}/res/${cid}`) {
                 onFrame(payload);
             }
@@ -917,7 +1004,7 @@
                 state.client = client;
                 state.connected = true;
                 client.subscribe([`${P}/online`, `${P}/api/status`, `${P}/api/bootstrap.js`,
-                    `${P}/ws/+`, `${P}/res/${cid}`]);
+                    `${P}/ui/manifest`, `${P}/ws/+`, `${P}/res/${cid}`]);
                 notifyWaiters();
                 await new Promise((resolve) => { client.onClose = resolve; });
                 state.connected = false;
@@ -951,6 +1038,7 @@
             return new Promise((resolve, reject) => {
                 let timer = null;
                 const entry = {
+                    writes: method !== 'GET',
                     chunks: [],
                     lastSeq: -1,
                     status: 502,
@@ -1107,7 +1195,7 @@
     const api = {
         MqttClient,
         codec: { encodeConnect, encodeSubscribe, encodePublish, decodePackets, parsePublish, parseFrame, encodeLength },
-        loader: { loadConfig, saveConfig, forgetBox, configFromHash, syncUi, hasCachedUi, brokerUrl },
+        loader: { loadConfig, saveConfig, forgetBox, configFromHash, syncUi, hasCachedUi, brokerUrl, uiRefreshNeeded },
         appearance: { parseBootstrap, resolveAppearance, themeColors, colorMode,
             restore: restoreAppearance, cached: cachedAppearance, paint },
         remoteAllowed

@@ -340,6 +340,7 @@
     const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
     let installPrompt = null;
+    let returning = false;  // #refresh: the open dashboard asked for a new UI
     let uiReady = false;  // installing makes sense once the interface is here
 
     function show(id, visible) { $(id).classList.toggle('hidden', !visible); }
@@ -449,6 +450,9 @@
         // A long connect explains itself.
         const splashTimer = setTimeout(showCard, SPLASH_MAX_MS);
         show('forgetButton', true);
+        // Sent here by the open dashboard for a new UI build: straight back.
+        const comeBack = returning;
+        returning = false;
         const cached = await L.hasCachedUi();
         try {
             const result = await L.syncUi(cfg, ({ stage, percent }) => {
@@ -463,7 +467,7 @@
             if (navigator.storage && navigator.storage.persist) {
                 navigator.storage.persist().catch(() => {});
             }
-            if (standalone && !result.updated) {
+            if (comeBack || (standalone && !result.updated)) {
                 clearTimeout(splashTimer);
                 openApp();
                 return;
@@ -483,7 +487,9 @@
             clearTimeout(splashTimer);
             setProgress(null);
             const key = ERRORS[error && error.code] || 'errNetwork';
-            if (cached && standalone && (error.code === 'network' || error.code === 'no_ui')) {
+            const tolerable = error && (error.code === 'network' || error.code === 'no_ui' ||
+                (comeBack && error.code === 'timeout'));
+            if (cached && (standalone || comeBack) && tolerable) {
                 openApp();  // offline start: the dashboard explains the rest
                 return;
             }
@@ -503,6 +509,10 @@
             return;
         }
         navigator.serviceWorker.register('sw.js').catch(() => {});
+        if (window.location.hash === '#refresh') {
+            returning = true;
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
         const fromLink = L.configFromHash(window.location.hash);
         if (fromLink) {
             const previous = L.loadConfig();
