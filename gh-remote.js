@@ -394,7 +394,10 @@
     // the others are roles a theme may pin: a missing one is painted with its
     // «auto» formula from theme-system.css. Any colour may carry an alpha.
     const BASE = ['bg', 'text', 'accent', 'accent-2', 'temp', 'humid'];
+    // SEEDS: the 12 colours an old (v:1 / v:2) file must have; PAINTED: the
+    // roles the loader paints when a theme pins them («Свет» / «Тень» too).
     const SEEDS = BASE.concat(['surface', 'muted', 'success', 'danger', 'warning', 'on-accent']);
+    const PAINTED = SEEDS.concat(['light', 'shade']);
     const HEX_COLOR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
     const DEFAULT_THEME = 'dark-mystic';
 
@@ -419,7 +422,7 @@
 
     function pickColors(colors) {
         const out = {};
-        SEEDS.forEach((seed) => {
+        PAINTED.forEach((seed) => {
             if (HEX_COLOR.test(String(colors[seed] || ''))) {
                 out[seed] = String(colors[seed]).toLowerCase();
             }
@@ -580,7 +583,7 @@
 
     function paint(appearance) {
         const html = root.document.documentElement;
-        SEEDS.forEach((seed) => html.style.setProperty(`--c-${seed}`, appearance.c[seed] || `var(--auto-${seed})`));
+        PAINTED.forEach((seed) => html.style.setProperty(`--c-${seed}`, appearance.c[seed] || `var(--auto-${seed})`));
         html.setAttribute('data-theme', appearance.theme);
         html.setAttribute('data-theme-mode', appearance.mode);
         setStatusBarColor(appearance.c.bg);

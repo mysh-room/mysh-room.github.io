@@ -8,7 +8,7 @@
 //   script, and its /api/bootstrap.js (absolute, outside our scope) is
 //   rewritten to app/bootstrap.js (last retained copy, cached by the loader
 //   and the shim).
-const SHELL_CACHE = 'gh-shell-v7';
+const SHELL_CACHE = 'gh-shell-v8';
 const UI_CACHE = 'gh-ui';
 const SHELL = ['./', 'index.html', 'gh-remote.js', 'manifest.webmanifest',
     'css/theme-system.css', 'fonts/sora-latin.woff2',

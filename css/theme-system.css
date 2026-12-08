@@ -12,7 +12,8 @@
    2026-12-07-theme-builder)
 
    Three levels. BASE: 6 colours (bg, text, accent, accent-2, temp, humid).
-   ROLES: 16 colours, each on its own place on the screen; a role is «auto»
+   ROLES: 18 colours, each on its own place on the screen («Свет» / «Тень»
+   are the light / dark mixers); a role is «auto»
    (its --auto-* formula from the base, below) unless the theme pins it.
    GENERATED: every other colour - fades, gradients, glows, chart and state
    tones - is derived ONCE in :root further down. Any colour may carry an
@@ -24,12 +25,16 @@
 
 :root,
 [data-theme] {
-    --auto-surface: color-mix(in oklab, var(--c-bg) 84%, var(--c-accent-2));
+    /* «Свет» / «Тень»: what is mixed in for light and dark tones (not the
+       text and the background themselves); auto = Текст / Фон. */
+    --auto-light: var(--c-text);
+    --auto-shade: var(--c-bg);
+    --auto-surface: color-mix(in oklab, var(--c-shade) 84%, var(--c-accent-2));
     --auto-panel: var(--c-surface);
-    --auto-field: color-mix(in srgb, var(--c-text) 5%, transparent);
+    --auto-field: color-mix(in srgb, var(--c-light) 5%, transparent);
     --auto-line: color-mix(in srgb, var(--c-accent) 24%, transparent);
-    --auto-muted: color-mix(in oklab, var(--c-text) 72%, var(--c-bg));
-    --auto-on-accent: color-mix(in oklab, var(--c-bg) 88%, var(--c-accent));
+    --auto-muted: color-mix(in oklab, var(--c-text) 72%, var(--c-shade));
+    --auto-on-accent: color-mix(in oklab, var(--c-shade) 88%, var(--c-accent));
     --auto-button: color-mix(in srgb, var(--c-accent) 44%, transparent);
     --auto-button-2: color-mix(in srgb, var(--c-accent-2) 40%, transparent);
     --auto-on-button: var(--c-text);
@@ -41,6 +46,8 @@
     --auto-warning: #f2b84b;
     --auto-danger: #ff879f;
 
+    --c-light: var(--auto-light);
+    --c-shade: var(--auto-shade);
     --c-surface: var(--auto-surface);
     --c-panel: var(--auto-panel);
     --c-field: var(--auto-field);
@@ -151,7 +158,7 @@
     --k-inset: 36%;
     --k-line-glow: 14;
     --k-highlight: 10%;
-    --backdrop: color-mix(in srgb, var(--c-bg) 74%, transparent);
+    --backdrop: color-mix(in srgb, var(--c-shade) 74%, transparent);
 }
 
 [data-theme-mode="light"] {
@@ -187,16 +194,16 @@
     --bg-depth: color-mix(in srgb, var(--c-bg) 86%, var(--c-accent-2));
     --bg-card: linear-gradient(162deg,
         color-mix(in srgb, var(--c-surface) var(--k-card), transparent),
-        color-mix(in srgb, color-mix(in srgb, color-mix(in srgb, var(--c-surface) 65%, var(--c-bg)) 88%, var(--c-accent-2)) var(--k-card-2), transparent));
+        color-mix(in srgb, color-mix(in srgb, color-mix(in srgb, var(--c-surface) 65%, var(--c-shade)) 88%, var(--c-accent-2)) var(--k-card-2), transparent));
     --bg-card-hover: linear-gradient(162deg,
         color-mix(in srgb, color-mix(in srgb, var(--c-surface) 86%, var(--c-accent)) 94%, transparent),
         color-mix(in srgb, color-mix(in srgb, var(--c-surface) 72%, var(--c-accent-2)) 88%, transparent));
     --panel: color-mix(in srgb, var(--c-surface) var(--k-card), transparent);
-    --surface-soft: color-mix(in srgb, var(--c-text) var(--k-soft), transparent);
-    --surface-strong: color-mix(in srgb, var(--c-text) var(--k-strong), transparent);
-    --surface-inset: color-mix(in srgb, var(--c-bg) var(--k-inset), transparent);
+    --surface-soft: color-mix(in srgb, var(--c-light) var(--k-soft), transparent);
+    --surface-strong: color-mix(in srgb, var(--c-light) var(--k-strong), transparent);
+    --surface-inset: color-mix(in srgb, var(--c-shade) var(--k-inset), transparent);
     --surface-outline: color-mix(in srgb, var(--c-accent) 18%, transparent);
-    --surface-highlight: color-mix(in srgb, #ffffff var(--k-highlight), transparent);
+    --surface-highlight: color-mix(in srgb, var(--c-light) var(--k-highlight), transparent);
     --surface-shadow: 0 26px 74px rgb(0 0 0 / var(--k-shadow));
     --surface-shadow-hover: 0 34px 94px rgb(0 0 0 / calc(var(--k-shadow) + 0.08));
     --surface-shadow-soft: 0 16px 38px rgb(0 0 0 / calc(var(--k-shadow) * 0.75));
@@ -212,7 +219,7 @@
     --text-secondary: var(--c-muted);
     --text-on-accent: var(--c-on-accent);
     --divider-color: color-mix(in srgb, var(--c-accent) 16%, transparent);
-    --control-border: color-mix(in srgb, var(--c-text) 9%, transparent);
+    --control-border: color-mix(in srgb, var(--c-light) 9%, transparent);
 
     /* Accent: solid, soft and the «wow» gradient */
     --primary: var(--c-accent);
@@ -248,8 +255,8 @@
     --chart-temp-fill: color-mix(in srgb, var(--c-temp) 16%, transparent);
     --chart-humid-line: var(--c-humid);
     --chart-humid-fill: color-mix(in srgb, var(--c-humid) 14%, transparent);
-    --chart-grid: color-mix(in srgb, var(--c-text) 7%, transparent);
-    --chart-ticks-x: color-mix(in srgb, var(--c-muted) 85%, var(--c-bg));
+    --chart-grid: color-mix(in srgb, var(--c-light) 7%, transparent);
+    --chart-ticks-x: color-mix(in srgb, var(--c-muted) 85%, var(--c-shade));
     --chart-axis-pill-border: color-mix(in srgb, var(--c-accent) 18%, transparent);
     --chart-temp-pill-bg: color-mix(in srgb, var(--c-temp) 13%, transparent);
     --chart-humid-pill-bg: color-mix(in srgb, var(--c-humid) 12%, transparent);
