@@ -8,27 +8,71 @@
 }
 
 /* ==========================================================================
-   Theme engine (docs/tasks/2026-11-21-theme-engine)
+   Theme engine (docs/tasks/2026-11-21-theme-engine,
+   2026-12-07-theme-builder)
 
-   A theme is 12 key colours (--c-*) plus a mode (data-theme-mode on <html>).
-   Every other colour - fades, transparencies, gradients, glows, chart and
-   state colours - is derived ONCE below with color-mix(), so a theme never
-   repeats a colour list and light themes work the same way. Own themes from
-   the constructor are just these 12 values under [data-theme="custom-N"].
+   Three levels. BASE: 6 colours (bg, text, accent, accent-2, temp, humid).
+   ROLES: 16 colours, each on its own place on the screen; a role is «auto»
+   (its --auto-* formula from the base, below) unless the theme pins it.
+   GENERATED: every other colour - fades, gradients, glows, chart and state
+   tones - is derived ONCE in :root further down. Any colour may carry an
+   alpha. A theme block lists the base and only the roles it pins; own
+   themes are the same under :root[data-theme="custom-N"] (theme-manager).
    ========================================================================== */
 
-/* ---- Built-in themes: 12 colours each --------------------------------- */
+/* ---- Roles: «auto» from the base (first: theme blocks below win) ------ */
+
+:root,
+[data-theme] {
+    --auto-surface: color-mix(in oklab, var(--c-bg) 84%, var(--c-accent-2));
+    --auto-panel: var(--c-surface);
+    --auto-field: color-mix(in srgb, var(--c-text) 5%, transparent);
+    --auto-line: color-mix(in srgb, var(--c-accent) 24%, transparent);
+    --auto-muted: color-mix(in oklab, var(--c-text) 72%, var(--c-bg));
+    --auto-on-accent: color-mix(in oklab, var(--c-bg) 88%, var(--c-accent));
+    --auto-button: color-mix(in srgb, var(--c-accent) 44%, transparent);
+    --auto-button-2: color-mix(in srgb, var(--c-accent-2) 40%, transparent);
+    --auto-on-button: var(--c-text);
+    --auto-button-line: color-mix(in srgb, var(--c-accent) 62%, transparent);
+    --auto-danger-button: color-mix(in srgb, var(--c-danger) 38%, transparent);
+    --auto-temp-text: color-mix(in oklab, var(--c-temp) 66%, var(--c-text));
+    --auto-humid-text: color-mix(in oklab, var(--c-humid) 66%, var(--c-text));
+    --auto-success: #74e7c3;
+    --auto-warning: #f2b84b;
+    --auto-danger: #ff879f;
+
+    --c-surface: var(--auto-surface);
+    --c-panel: var(--auto-panel);
+    --c-field: var(--auto-field);
+    --c-line: var(--auto-line);
+    --c-muted: var(--auto-muted);
+    --c-on-accent: var(--auto-on-accent);
+    --c-button: var(--auto-button);
+    --c-button-2: var(--auto-button-2);
+    --c-on-button: var(--auto-on-button);
+    --c-button-line: var(--auto-button-line);
+    --c-danger-button: var(--auto-danger-button);
+    --c-temp-text: var(--auto-temp-text);
+    --c-humid-text: var(--auto-humid-text);
+    --c-success: var(--auto-success);
+    --c-warning: var(--auto-warning);
+    --c-danger: var(--auto-danger);
+}
+
+/* ---- Built-in themes: base + pinned roles ------------------------------
+   The dark ones keep the muted glass look through the «auto» roles;
+   muted is pinned to the old on-glass value (muted 74 % + text). */
 
 :root,
 [data-theme="dark-mystic"] {
     --c-bg: #080613;
-    --c-surface: #17102e;
     --c-text: #f3f1ff;
-    --c-muted: #a6a8c7;
     --c-accent: #b49cff;
     --c-accent-2: #4681ff;
     --c-temp: #a56dff;
     --c-humid: #4a80ff;
+    --c-surface: #17102e;
+    --c-muted: #babbd6;
     --c-success: #74e7c3;
     --c-danger: #ff879f;
     --c-warning: #f2b84b;
@@ -37,49 +81,57 @@
 
 [data-theme="vibrant-glow"] {
     --c-bg: #050413;
-    --c-surface: #13113c;
     --c-text: #f7f5ff;
-    --c-muted: #b5b9dd;
     --c-accent: #7bf2ff;
     --c-accent-2: #ff33c8;
     --c-temp: #ff58c9;
     --c-humid: #4ce8ff;
+    --c-surface: #13113c;
+    --c-muted: #c6c9e6;
     --c-success: #72ffd0;
     --c-danger: #ff738f;
     --c-warning: #ffd166;
     --c-on-accent: #041822;
 }
 
-/* «Лазурь»: light, messenger blue. */
+/* «Лазурь»: light, messenger blue (off until there is a light glass). */
 [data-theme="azure"] {
     --c-bg: #e9f0f7;
-    --c-surface: #ffffff;
     --c-text: #17212b;
-    --c-muted: #687784;
     --c-accent: #1f97e8;
     --c-accent-2: #6a5cff;
     --c-temp: #f2884b;
     --c-humid: #2aabee;
+    --c-surface: #ffffff;
+    --c-muted: #687784;
     --c-success: #22b36b;
     --c-danger: #e5484d;
     --c-warning: #d99a1e;
     --c-on-accent: #ffffff;
+    --c-button: var(--c-accent);
+    --c-button-2: var(--c-accent-2);
+    --c-on-button: var(--c-on-accent);
+    --c-button-line: #00000000;
 }
 
-/* «Закат»: light, pink - purple - orange sunset gradient. */
+/* «Закат»: light, pink - purple - orange sunset gradient (off, as above). */
 [data-theme="sunset"] {
     --c-bg: #fbf2ef;
-    --c-surface: #ffffff;
     --c-text: #262626;
-    --c-muted: #86787f;
     --c-accent: #e1306c;
     --c-accent-2: #833ab4;
     --c-temp: #f77737;
     --c-humid: #405de6;
+    --c-surface: #ffffff;
+    --c-muted: #86787f;
     --c-success: #1fa35c;
     --c-danger: #ed4956;
     --c-warning: #f0a020;
     --c-on-accent: #ffffff;
+    --c-button: var(--c-accent);
+    --c-button-2: var(--c-accent-2);
+    --c-on-button: var(--c-on-accent);
+    --c-button-line: #00000000;
 }
 
 /* ---- Mode: only numbers and neutral inks, no theme colours ------------ */
@@ -167,11 +219,15 @@
     --primary-soft: color-mix(in srgb, var(--c-accent) 18%, transparent);
     --btn-hover-bg: color-mix(in srgb, var(--c-accent) 14%, transparent);
     --status-info-bg: color-mix(in srgb, var(--c-accent) 12%, transparent);
-    --accent-gradient: linear-gradient(135deg, var(--c-accent) 0%, color-mix(in oklab, var(--c-accent) 50%, var(--c-accent-2)) 55%, var(--c-accent-2) 100%);
+    /* Filled controls: dialogs wear the full accent; the glass panels
+       (index.html) switch --accent-gradient to the theme's button roles. */
+    --dialog-gradient: linear-gradient(135deg, var(--c-accent) 0%, color-mix(in oklab, var(--c-accent) 50%, var(--c-accent-2)) 55%, var(--c-accent-2) 100%);
+    --button-gradient: linear-gradient(135deg, var(--c-button) 0%, color-mix(in oklab, var(--c-button) 50%, var(--c-button-2)) 55%, var(--c-button-2) 100%);
+    --accent-gradient: var(--dialog-gradient);
 
     /* Readings */
-    --temp-color: var(--c-temp);
-    --humid-color: var(--c-humid);
+    --temp-color: var(--c-temp-text);
+    --humid-color: var(--c-humid-text);
 
     /* States: the state colour pulled toward the text colour by the mode tint */
     --danger-color: color-mix(in srgb, var(--c-danger) var(--k-tint), var(--c-text));

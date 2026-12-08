@@ -390,8 +390,12 @@
     // copy, else the loader's own), so no palette is repeated here. The result
     // is kept as a snapshot so the next start is right from the first frame.
 
-    const SEEDS = ['bg', 'surface', 'text', 'muted', 'accent', 'accent-2', 'temp', 'humid',
-        'success', 'danger', 'warning', 'on-accent'];
+    // The colours the loader paints. A theme (v:3) must have the 6 base ones;
+    // the others are roles a theme may pin: a missing one is painted with its
+    // «auto» formula from theme-system.css. Any colour may carry an alpha.
+    const BASE = ['bg', 'text', 'accent', 'accent-2', 'temp', 'humid'];
+    const SEEDS = BASE.concat(['surface', 'muted', 'success', 'danger', 'warning', 'on-accent']);
+    const HEX_COLOR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
     const DEFAULT_THEME = 'dark-mystic';
 
     function parseBootstrap(text) {
@@ -407,17 +411,23 @@
         }
     }
 
-    function validColors(colors) {
-        return !!colors && SEEDS.every((seed) => /^#[0-9a-f]{6}$/i.test(String(colors[seed] || '')));
+    // v:3 needs the base; an older file (v:1 / v:2) all 12 colours, as the
+    // dashboard does (theme-manager legacyColours).
+    function validColors(colors, keys = BASE) {
+        return !!colors && keys.every((seed) => HEX_COLOR.test(String(colors[seed] || '')));
     }
 
     function pickColors(colors) {
         const out = {};
-        SEEDS.forEach((seed) => { out[seed] = String(colors[seed]).toLowerCase(); });
+        SEEDS.forEach((seed) => {
+            if (HEX_COLOR.test(String(colors[seed] || ''))) {
+                out[seed] = String(colors[seed]).toLowerCase();
+            }
+        });
         return out;
     }
 
-    // 12 colours of a built-in theme from the text of theme-system.css.
+    // Colours of a built-in theme from the text of theme-system.css.
     function themeColors(css, id) {
         const text = String(css || '').replace(/\/\*[\s\S]*?\*\//g, '');
         const rules = /([^{}]+)\{([^{}]*)\}/g;
@@ -426,7 +436,7 @@
                 continue;
             }
             const colors = {};
-            rule[2].replace(/--c-([a-z0-9-]+)\s*:\s*(#[0-9a-f]{6})\s*;/gi, (all, seed, value) => {
+            rule[2].replace(/--c-([a-z0-9-]+)\s*:\s*(#[0-9a-f]{6}(?:[0-9a-f]{2})?)\s*;/gi, (all, seed, value) => {
                 colors[seed] = value;
                 return all;
             });
@@ -459,14 +469,16 @@
             language: /^ru/.test(language) ? 'ru' : (/^en/.test(language) ? 'en' : '')
         };
         let customs = [];
+        let required = BASE;
         try {
             const parsed = JSON.parse(boot.custom_themes || '{}');
             customs = Array.isArray(parsed.themes) ? parsed.themes : [];
+            required = Number(parsed.v) >= 3 ? BASE : SEEDS;
         } catch (error) {
             customs = [];
         }
         const custom = customs.find((item) => item && item.id === theme);
-        if (custom && validColors(custom.c)) {
+        if (custom && validColors(custom.c, required)) {
             out.theme = theme;
             out.mode = custom.mode === 'light' ? 'light' : 'dark';
             out.c = pickColors(custom.c);
@@ -552,7 +564,9 @@
         return text ? rememberAppearance(cfg, text) : null;
     }
 
-    function setStatusBarColor(color) {
+    // The status bar takes no alpha: the RGB of the colour.
+    function setStatusBarColor(value) {
+        const color = String(value || '').slice(0, 7);
         let meta = root.document.querySelector('meta[name="theme-color"]');
         if (!meta) {
             meta = root.document.createElement('meta');
@@ -566,7 +580,7 @@
 
     function paint(appearance) {
         const html = root.document.documentElement;
-        SEEDS.forEach((seed) => html.style.setProperty(`--c-${seed}`, appearance.c[seed]));
+        SEEDS.forEach((seed) => html.style.setProperty(`--c-${seed}`, appearance.c[seed] || `var(--auto-${seed})`));
         html.setAttribute('data-theme', appearance.theme);
         html.setAttribute('data-theme-mode', appearance.mode);
         setStatusBarColor(appearance.c.bg);
@@ -856,7 +870,7 @@
         function followTheme() {
             const update = () => {
                 const color = root.getComputedStyle(doc.documentElement).getPropertyValue('--c-bg').trim();
-                if (/^#[0-9a-f]{6}$/i.test(color)) {
+                if (HEX_COLOR.test(color)) {
                     setStatusBarColor(color);
                 }
             };
